@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pool } from './db.js';
-import { createItemsRouter } from './routes/items.js';
+import { createApiRouter } from './routes/index.js';
 import { notFound, errorHandler } from './errors.js';
 import swaggerUi from 'swagger-ui-express';
 import YAML from 'yaml';
@@ -34,7 +34,7 @@ const app = express();
 
 app.use(express.static(publicDir));    
 app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));    
-app.use(createItemsRouter(uploadsDir));    
+app.use(createApiRouter(uploadsDir));    
 app.use(notFound);                         
 app.use(errorHandler);          
 

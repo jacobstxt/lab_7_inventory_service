@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import multer from 'multer';
 import { randomUUID } from 'node:crypto';
 import { HttpError } from './errors.js';
@@ -21,3 +22,5 @@ export function createUpload(uploadsDir) {
     limits: { fileSize: 5 * 1024 * 1024, files: 1 },
   });
 }
+
+export const discardUpload = (file) => file ? fs.unlink(file.path).catch(() => {}) : null;

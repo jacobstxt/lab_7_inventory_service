@@ -1,3 +1,4 @@
+import { pool } from './db.js';
 import { HttpError } from './errors.js';
 export function toItem(row, { includePhoto = true } = {}) {
   const item = {
@@ -18,4 +19,16 @@ export function parseId(raw) {
     throw new HttpError(400, 'Item id must be a positive integer');
   }
   return Number(raw);
+}
+
+export async function findItem(id) {
+  const { rows } = await pool.query('SELECT * FROM items WHERE id = $1', [id]);
+  if (rows.length === 0) throw new HttpError(404, `Item with id ${id} not found`);
+  return rows[0];
+}
+
+// Middleware: кладе знайдену річ у req.item
+export async function loadItem(req, res, next) {
+  req.item = await findItem(parseId(req.params.id));
+  next();
 }
