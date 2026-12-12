@@ -3,6 +3,8 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pool } from './db.js';
+import { createItemsRouter } from './routes/items.js';
+import { notFound, errorHandler } from './errors.js';
 
 program
   .requiredOption('-h, --host <host>', 'server host')
@@ -22,11 +24,14 @@ const { host, port, cache } = program.opts();
 const uploadsDir = path.resolve(cache);
 fs.mkdirSync(uploadsDir, { recursive: true });
 
+const publicDir = path.join(import.meta.dirname, '..', 'public');
+
 const app = express();
 
-app.get('/', (req, res) => {
-  res.send('Inventory service is running');
-});
+app.use(express.static(publicDir));        
+app.use(createItemsRouter(uploadsDir));    
+app.use(notFound);                         
+app.use(errorHandler);          
 
 try {
   const { rows } = await pool.query('SELECT version()');
@@ -39,4 +44,5 @@ try {
 app.listen(port, host, () => {
   console.log(`Server running at http://${host}:${port}`);
   console.log(`Photos directory: ${uploadsDir}`);
+  console.log(`Public directory: ${publicDir}`);
 });
