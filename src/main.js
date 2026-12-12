@@ -5,6 +5,8 @@ import path from 'node:path';
 import { pool } from './db.js';
 import { createItemsRouter } from './routes/items.js';
 import { notFound, errorHandler } from './errors.js';
+import swaggerUi from 'swagger-ui-express';
+import YAML from 'yaml';
 
 program
   .requiredOption('-h, --host <host>', 'server host')
@@ -25,10 +27,13 @@ const uploadsDir = path.resolve(cache);
 fs.mkdirSync(uploadsDir, { recursive: true });
 
 const publicDir = path.join(import.meta.dirname, '..', 'public');
+const openapiPath = path.join(import.meta.dirname, '..', 'docs', 'openapi.yaml');
+const openapiSpec = YAML.parse(fs.readFileSync(openapiPath, 'utf8'));
 
 const app = express();
 
-app.use(express.static(publicDir));        
+app.use(express.static(publicDir));    
+app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapiSpec));    
 app.use(createItemsRouter(uploadsDir));    
 app.use(notFound);                         
 app.use(errorHandler);          

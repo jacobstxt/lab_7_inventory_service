@@ -17,7 +17,7 @@ services:
     build: .
     env_file: .env
     command: >
-      npx nodemon -L --inspect=0.0.0.0:9229 src/main.js
+      npx nodemon -L -e js,mjs,json,yaml --inspect=0.0.0.0:9229 src/main.js
       --host ${HOST} --port ${PORT} --cache ${UPLOADS_DIR}
     ports:
       - "${PORT}:${PORT}"

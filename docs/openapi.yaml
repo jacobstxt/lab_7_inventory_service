@@ -1,0 +1,301 @@
+openapi: 3.0.3
+info:
+  title: Inventory Service API
+  version: 1.0.0
+  description: |
+    Сервіс інвентаризації (Lab 7). Express.js 5 + PostgreSQL.
+
+    **Формат помилки** однаковий для всіх операцій — схема `Error`.
+
+    **405 Method Not Allowed** повертається для існуючого шляху з непідтримуваним методом,
+    із заголовком `Allow`, що містить дозволені методи.
+
+    **500 Internal Server Error** може повернути будь-яка операція у разі внутрішньої помилки.
+servers:
+  - url: /
+tags:
+  - name: Forms
+    description: HTML-форми
+  - name: Items
+    description: Речі
+  - name: Photos
+    description: Фото речі (підресурс)
+  - name: Search
+    description: Пошук за ідентифікатором
+
+paths:
+  /RegisterForm.html:
+    get:
+      tags: [Forms]
+      summary: Форма реєстрації речі
+      responses:
+        '200':
+          description: HTML-сторінка форми
+          content:
+            text/html:
+              schema: { type: string }
+
+  /SearchForm.html:
+    get:
+      tags: [Forms]
+      summary: Форма пошуку речі
+      responses:
+        '200':
+          description: HTML-сторінка форми
+          content:
+            text/html:
+              schema: { type: string }
+
+  /register:
+    post:
+      tags: [Items]
+      summary: Зареєструвати нову річ
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [inventory_name]
+              properties:
+                inventory_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                  description: Назва речі (пробіли по краях обрізаються)
+                  example: Laptop
+                description:
+                  type: string
+                  description: Опис речі
+                  example: Dell XPS 15
+                photo:
+                  type: string
+                  format: binary
+                  description: Фото (JPEG, PNG або WebP, до 5 МБ), необов'язкове
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '201':
+          description: Річ створено
+          headers:
+            Location:
+              description: Шлях до створеної речі
+              schema: { type: string, example: /items/1 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /items:
+    get:
+      tags: [Items]
+      summary: Перелік усіх речей
+      responses:
+        '200':
+          description: Масив речей, впорядкований за id
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Item' }
+
+  /items/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Items]
+      summary: Інформація про одну річ
+      responses:
+        '200':
+          description: Річ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Items]
+      summary: Змінити назву та/або опис
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ItemUpdate' }
+      responses:
+        '200':
+          description: Оновлена річ
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Items]
+      summary: Видалити річ (разом із фото)
+      responses:
+        '204':
+          description: Річ видалено, тіла немає
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /items/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+    get:
+      tags: [Photos]
+      summary: Отримати фото речі
+      description: Браузер показує фото як зображення (без Content-Disposition attachment).
+      responses:
+        '200':
+          description: Зображення
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404':
+          description: Речі немає або фото ще не завантажене
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    put:
+      tags: [Photos]
+      summary: Замінити (або додати) фото речі
+      description: Старий файл фото видаляється з диска.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG або WebP, до 5 МБ
+            encoding:
+              photo:
+                contentType: image/jpeg, image/png, image/webp
+      responses:
+        '200':
+          description: Річ з оновленим фото
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /search:
+    get:
+      tags: [Search]
+      summary: Знайти річ за ідентифікатором
+      description: |
+        Використовується формою пошуку (method="get").
+        Посилання на фото додається лише за наявності параметра `includePhoto`
+        (браузер надсилає `includePhoto=on` тільки для відміченого прапорця).
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1, maximum: 2147483647 }
+          example: 1
+        - name: includePhoto
+          in: query
+          required: false
+          schema: { type: string, enum: ['on'] }
+          description: Наявність параметра додає до відповіді `photoUrl`
+      responses:
+        '200':
+          description: Річ (`photoUrl` лише з `includePhoto`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Item' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    ItemId:
+      name: id
+      in: path
+      required: true
+      description: Ідентифікатор речі
+      schema: { type: integer, minimum: 1, maximum: 2147483647 }
+      example: 1
+
+  schemas:
+    Item:
+      type: object
+      required: [id, name, description, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          example: 1
+        name:
+          type: string
+          example: Laptop
+        description:
+          type: string
+          example: Dell XPS 15
+        photoUrl:
+          type: string
+          nullable: true
+          readOnly: true
+          description: Посилання на фото або null. У пошуку без includePhoto поле відсутнє.
+          example: /items/1/photo
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+
+    ItemUpdate:
+      type: object
+      minProperties: 1
+      description: Хоча б одне з полів. Інші поля ігноруються.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          example: Laptop Pro
+        description:
+          type: string
+          example: Dell XPS 15, 2024
+
+    Error:
+      type: object
+      required: [status, error, message]
+      properties:
+        status:
+          type: integer
+          example: 404
+        error:
+          type: string
+          example: Not Found
+        message:
+          type: string
+          example: Item with id 7 not found
+
+  responses:
+    BadRequest:
+      description: Некоректний запит (невалідний id, відсутні/некоректні поля, файл не зображення або > 5 МБ)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { status: 400, error: Bad Request, message: Item id must be a positive integer }
+    NotFound:
+      description: Річ не знайдено
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { status: 404, error: Not Found, message: Item with id 7 not found }
