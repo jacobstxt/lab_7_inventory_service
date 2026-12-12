@@ -3,10 +3,10 @@
   "version": "1.0.0",
   "description": "",
   "type":"module",
-  "main": "main.js",
+  "main": "src/main.js",
   "scripts": {
-    "start": "node main.js",
-    "dev": "nodemon --inspect=0.0.0.0:9229 main.js"
+    "start": "node src/main.js",
+    "dev": "nodemon --inspect=0.0.0.0:9229 src/main.js"
   },
   "repository": {
     "type": "git",
