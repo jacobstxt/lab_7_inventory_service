@@ -107,7 +107,23 @@ export function createItemsRouter(uploadsDir) {
       if (rows.length === 0) throw new HttpError(404, `Item with id ${id} not found`);
       res.json(toItem(rows[0]));
     })
-    .all(methodNotAllowed('GET', 'PATCH'));
+    .delete(async (req, res) => {
+      const id = parseId(req.params.id);
+
+      // RETURNING photo — щоб знати, який файл прибрати з диска
+      const { rows } = await pool.query(
+        'DELETE FROM items WHERE id = $1 RETURNING photo',
+        [id],
+      );
+      if (rows.length === 0) throw new HttpError(404, `Item with id ${id} not found`);
+
+      if (rows[0].photo) {
+        await fs.unlink(path.join(uploadsDir, rows[0].photo)).catch(() => {});
+      }
+
+      res.status(204).end();
+    })
+    .all(methodNotAllowed('GET', 'PATCH', 'DELETE'));
 
     router.route('/items/:id/photo')
     .get(loadItem, (req, res, next) => {
@@ -162,6 +178,24 @@ export function createItemsRouter(uploadsDir) {
       res.json(toItem(rows[0]));
     })
     .all(methodNotAllowed('GET', 'PUT'));
+
+    router.route('/search')
+    .get(async (req, res) => {
+      const { id: rawId, includePhoto } = req.query;
+
+      if (rawId === undefined || rawId === '') {
+        throw new HttpError(400, 'Query parameter "id" is required');
+      }
+      const id = parseId(rawId);
+
+      // Невідмічений чекбокс браузер не надсилає взагалі,
+      // тому важлива лише НАЯВНІСТЬ параметра, а не його значення ("on")
+      const withPhoto = includePhoto !== undefined;
+
+      const item = await findItem(id);
+      res.json(toItem(item, { includePhoto: withPhoto }));
+    })
+    .all(methodNotAllowed('GET'));
 
   
 
