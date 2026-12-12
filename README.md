@@ -63,7 +63,7 @@ docker compose down -v     # повне очищення (видаляє баз�
 |---|---|---|---|---|---|---|
 | 1 | Форма реєстрації | `GET /RegisterForm.html` | — | — | `200` text/html | — |
 | 2 | Форма пошуку | `GET /SearchForm.html` | — | — | `200` text/html | — |
-| 3 | Зареєструвати річ | `POST /items` | `multipart/form-data` | `name` (string, обов.), `description` (string), `photo` (file) | `201` application/json — Item; заголовок `Location: /items/{id}` | `400` — немає назви, файл не зображення, файл > 5 МБ |
+| 3 | Зареєструвати річ | `POST /register` | `multipart/form-data` | `inventory_name` (string, обов.), `description` (string), `photo` (file) | `201` application/json — Item; заголовок `Location: /items/{id}` | `400` — немає назви, файл не зображення, файл > 5 МБ |
 | 4 | Перелік речей | `GET /items` | — | — | `200` application/json — масив Item | — |
 | 5 | Одна річ | `GET /items/{id}` | — | `id` (integer, шлях) | `200` application/json — Item | `400` — id не є цілим додатним числом; `404` — речі немає |
 | 6 | Змінити назву та/або опис | `PATCH /items/{id}` | `application/json` | `name` (string), `description` (string); хоча б одне | `200` application/json — оновлений Item | `400` — порожнє тіло, порожня назва, невалідний id; `404` — речі немає |
@@ -78,7 +78,8 @@ docker compose down -v     # повне очищення (видаляє баз�
 
 | Шлях | `Allow` |
 |---|---|
-| `/items` | `GET, POST` |
+| `/register` | `POST` |
+| `/items` | `GET` |
 | `/items/{id}` | `GET, PATCH, DELETE` |
 | `/items/{id}/photo` | `GET, PUT` |
 | `/search` | `GET` |
